@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+*.pyo
+
+# 下载的数据集（用 data/download_fashionmnist.py 重新生成即可）
+data/FashionMNIST/
+data/cifar-10-python.tar.gz
+
+# 运行生成的图表与结果
+figures/
+results/
+
+# ������־
+run_ms.log
+run_ms.err
+

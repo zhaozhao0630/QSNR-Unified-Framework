@@ -1,0 +1,10 @@
+# Python (neural-network experiments: QAT + weight-noise injection + Fig. 1)
+numpy
+matplotlib
+scikit-learn
+torch>=2.0
+torchvision>=0.15
+
+# MATLAB (communication-link experiment: main_communication.m)
+#   Requires MATLAB R2022a+ with the Communications Toolbox (qammod/qamdemod).
+#   The legacy/ scripts additionally need the Deep Learning Toolbox.
