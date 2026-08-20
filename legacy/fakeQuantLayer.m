@@ -1,9 +1,9 @@
 classdef fakeQuantLayer < nnet.layer.Layer
-    % 自定义量化层: 前向做均匀对称量化, 反向用直通估计器 (STE)
-    % 用于在反向传播中插入量化噪声 (量化感知训练 QAT)
+    % Custom quantization layer: symmetric uniform quant in forward, STE in backward
+    % Inserts quantization noise into backprop (quantization-aware training).
     properties
-        NumBits (1,1) double = 8      % 量化位数
-        QMax (1,1) double = 127       % 最大量化电平 = 2^(B-1)-1
+        NumBits (1,1) double = 8      % number of bits
+        QMax (1,1) double = 127       % max quant level = 2^(B-1)-1
     end
 
     methods
@@ -20,12 +20,12 @@ classdef fakeQuantLayer < nnet.layer.Layer
         end
 
         function Z = predict(layer, X)
-            % 前向: 动态每张量对称量化 (x -> round(x/scale)*scale)
+            % forward: per-tensor symmetric quantization (x -> round(x/scale)*scale)
             Z = quantizeActivation(X, layer.NumBits, layer.QMax);
         end
 
         function [dLdX] = backward(layer, X, Z, dLdZ, memory)
-            % 反向: 直通估计器 (STE), 梯度原样回传
+            % backward: straight-through estimator (STE), gradient passed unchanged
             dLdX = dLdZ;
         end
     end

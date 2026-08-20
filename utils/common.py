@@ -1,18 +1,18 @@
-"""共享工具：数据加载、评估、损失景观/锐度/t-SNE 分析。
+"""Shared utilities: data loading, evaluation, and loss-landscape / sharpness / t-SNE analysis.
 
-论文第 5 节 (QAT) 与第 6 节 (噪声注入) 共用这些函数。
+Shared by Section 5 (QAT) and Section 6 (noise injection).
 """
 import os
 import numpy as np
 import torch
 import torch.nn.functional as F
 
-# FashionMNIST 下载目录（相对仓库根目录）
+# FashionMNIST download directory (relative to repo root)
 DATA_DIR = 'data'
 
 
 def load_data(data_dir=DATA_DIR, batch_size=128):
-    """加载 FashionMNIST 训练/测试集（首次运行会自动下载）。"""
+    """Load FashionMNIST train/test sets (auto-downloaded on first run)."""
     import torchvision
     import torchvision.transforms as T
     tr = T.Compose([T.ToTensor()])
@@ -37,7 +37,7 @@ def evaluate(model, loader):
     return correct / total, loss_sum / total
 
 
-# ==================== 损失景观工具 ====================
+# ==================== Loss-landscape tools ====================
 def flat_params(model):
     return [p.detach().clone() for p in model.parameters()]
 

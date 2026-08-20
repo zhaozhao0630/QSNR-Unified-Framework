@@ -1,22 +1,22 @@
-%% 噪声注入正则化概念验证 (MNIST)
-% 用简单 MLP (fullyConnectedLayer + reluLayer) 做手写数字分类。
-% 自定义训练循环 (dlarray + dlfeval 手动微分), 在更新权重之前,
-% 对"梯度"或"权重"注入噪声, 对比:
-%   1) 无噪声标准训练
-%   2) 权重量化噪声 (低精度投影, 即量化噪声)
-%   3) 梯度高斯/均匀噪声
-% 观察验证准确率与损失曲线, 分析噪声的正则化 (收敛/泛化) 效果。
+%% Noise-injection regularization proof of concept (MNIST)
+% Simple MLP (fullyConnectedLayer + reluLayer) for digit classification.
+% Custom training loop (dlarray + dlfeval manual differentiation); before the weight update,
+% noise is injected into the gradient or the weights, comparing:
+%   1) standard training without noise
+%   2) weight-quantization noise (low-precision projection)
+%   3) Gaussian/uniform gradient noise
+% Validation accuracy and loss are tracked to analyze the regularization effect.
 clear; clc; close all; rng(0);
 
-%% ---- 1. 超参数 ----
-hp.numEpochs     = 15;    % 训练轮数
+%% ---- 1. Hyperparameters ----
+hp.numEpochs     = 15;    % number of epochs
 hp.miniBatchSize = 128;
 hp.learnRate     = 0.05;
 hp.momentum      = 0.9;
-hp.trainEvalSubset = 10000;  % 训练集评估时用前 10000 张 (加速)
+hp.trainEvalSubset = 10000;  % use first 10000 training images for eval (speed)
 dataDir = './mnist_data';
 
-%% ---- 2. 噪声配置 (对比组) ----
+%% ---- 2. Noise configurations (comparison groups) ----
 % cfg.mode: 'none' | 'weight-quant' | 'weight-gaussian' |
 %           'grad-gaussian' | 'grad-uniform'
 cfg(1).name    = 'baseline';     cfg(1).mode = 'none';
@@ -24,19 +24,19 @@ cfg(2).name    = 'quant-4bit';   cfg(2).mode = 'weight-quant';   cfg(2).numBits 
 cfg(3).name    = 'grad-gauss';   cfg(3).mode = 'grad-gaussian';  cfg(3).level   = 0.5;
 cfg(4).name    = 'grad-uniform'; cfg(4).mode = 'grad-uniform';   cfg(4).level   = 0.5;
 
-%% ---- 3. 数据 ----
+%% ---- 3. Data ----
 [XTrain, YTrain, XTest, YTest] = loadMNIST(dataDir);
 
-%% ---- 4. 训练各配置 ----
+%% ---- 4. Train each configuration ----
 results = cell(1, numel(cfg));
 for c = 1:numel(cfg)
-    fprintf('\n===== 训练: %s =====\n', cfg(c).name);
+    fprintf('\n===== Training: %s =====\n', cfg(c).name);
     [net, hist] = trainWithNoise(cfg(c), XTrain, YTrain, XTest, YTest, hp);
     results{c}.net  = net;
     results{c}.hist = hist;
 end
 
-%% ---- 5. 学习曲线 ----
+%% ---- 5. Learning curves ----
 colors = lines(numel(cfg));
 figure('Name', 'LearningCurves');
 tiledlayout(1, 2);
@@ -44,17 +44,17 @@ nexttile; hold on; grid on;
 for c = 1:numel(cfg)
     plot(results{c}.hist.testAcc, 'Color', colors(c,:), 'LineWidth', 1.5);
 end
-xlabel('Epoch'); ylabel('测试准确率');
-title('测试准确率轨迹'); legend({cfg.name}, 'Location', 'southeast');
+xlabel('Epoch'); ylabel('Test accuracy');
+title('Test accuracy trajectory'); legend({cfg.name}, 'Location', 'southeast');
 nexttile; hold on; grid on;
 for c = 1:numel(cfg)
     plot(results{c}.hist.testLoss, 'Color', colors(c,:), 'LineWidth', 1.5);
 end
-xlabel('Epoch'); ylabel('测试损失');
-title('测试损失轨迹'); legend({cfg.name}, 'Location', 'northeast');
+xlabel('Epoch'); ylabel('Test loss');
+title('Test loss trajectory'); legend({cfg.name}, 'Location', 'northeast');
 saveas(gcf, 'fig_mnist_noise_curves.png');
 
-%% ---- 6. 最终准确率与泛化间隙对比 ----
+%% ---- 6. Final accuracy and generalization-gap comparison ----
 finalTrain = cellfun(@(r) r.hist.trainAcc(end), results);
 finalTest  = cellfun(@(r) r.hist.testAcc(end),  results);
 gap        = finalTrain - finalTest;
@@ -63,25 +63,25 @@ figure('Name', 'AccuracyBar');
 tiledlayout(1, 2);
 nexttile; hold on; grid on;
 b = bar(categorical({cfg.name}), [finalTrain' finalTest']);
-ylabel('准确率'); title('最终 训练/测试 准确率');
-legend({'训练', '测试'}, 'Location', 'southwest');
+ylabel('Accuracy'); title('Final train/test accuracy');
+legend({'Train', 'Test'}, 'Location', 'southwest');
 nexttile; hold on; grid on;
 bar(categorical({cfg.name}), gap');
-ylabel('泛化间隙 (训练-测试)'); title('泛化间隙 (越小正则化越强)');
+ylabel('Generalization gap (train-test)'); title('Generalization gap (smaller = stronger regularization)');
 saveas(gcf, 'fig_mnist_noise_gap.png');
 
-%% ---- 7. 汇总 ----
-fprintf('\n===== 结果汇总 =====\n');
-fprintf('%-12s %-10s %-10s %-10s\n', '配置', '训练准确率', '测试准确率', '泛化间隙');
+%% ---- 7. Summary ----
+fprintf('\n===== Results summary =====\n');
+fprintf('%-12s %-10s %-10s %-10s\n', 'config', 'train acc', 'test acc', 'gap');
 for c = 1:numel(cfg)
     fprintf('%-12s %-10.4f %-10.4f %-10.4f\n', ...
         cfg(c).name, finalTrain(c), finalTest(c), gap(c));
 end
 
-%% ==================== 本地函数 ====================
+%% ==================== Local functions ====================
 
 function layers = buildMLP()
-% 简单全连接网络: 784 -> 256 -> 128 -> 10 (softmax)
+% simple fully-connected network: 784 -> 256 -> 128 -> 10 (softmax)
 layers = [
     featureInputLayer(784, 'Normalization', 'none', 'Name', 'input')
     fullyConnectedLayer(256, 'Name', 'fc1')
@@ -111,13 +111,13 @@ for epoch = 1:hp.numEpochs
         dlX = dlarray(XTrain(:, mbIdx), 'CB');
         T = oneHot(YTrain(mbIdx));
 
-        % (1) 前向 + 反向: 计算损失与梯度 (手动微分)
+        % (1) forward + backward: compute loss and gradient (manual differentiation)
         [loss, grad] = dlfeval(@modelLoss, net, dlX, T);
 
-        % (2) 噪声注入 (在更新权重之前)
+        % (2) noise injection (before the weight update)
         switch cfg.mode
             case 'none'
-                % 无噪声
+                % no noise
             case 'grad-gaussian'
                 grad = addGradNoise(grad, cfg.level, 'gaussian');
             case 'grad-uniform'
@@ -128,11 +128,11 @@ for epoch = 1:hp.numEpochs
                 net = quantizeWeights(net, cfg.numBits);
         end
 
-        % (3) 更新权重
+        % (3) update weights
         [net, velocity] = sgdmupdate(net, grad, velocity, hp.learnRate, hp.momentum);
     end
 
-    % 每轮评估 (weight-quant 模式在评估前量化权重, 反映低精度模型)
+    % per-epoch evaluation (weight-quant quantizes before eval to reflect the low-precision model)
     netEval = net;
     if strcmp(cfg.mode, 'weight-quant')
         netEval = quantizeWeights(netEval, cfg.numBits);
@@ -170,7 +170,7 @@ acc  = correct / numObs;
 end
 
 function grad = addGradNoise(grad, level, noiseType)
-% 对梯度叠加噪声: 噪声 RMS = level * 梯度 RMS
+% add noise to gradients: noise RMS = level * gradient RMS
 for i = 1:height(grad)
     g   = grad.Value{i};
     gd  = extractdata(g);
@@ -188,7 +188,7 @@ end
 end
 
 function net = addWeightNoise(net, level)
-% 对权重叠加高斯噪声: 噪声 RMS = level * 权重 RMS
+% add Gaussian noise to weights: noise RMS = level * weight RMS
 for i = 1:height(net.Learnables)
     w   = net.Learnables.Value{i};
     wd  = extractdata(w);
@@ -202,7 +202,7 @@ end
 end
 
 function net = quantizeWeights(net, numBits)
-% 权重量化: 将权重投影到低精度均匀网格, 量化误差即注入的噪声
+% weight quantization: project weights onto a low-precision grid; the error is the injected noise
 if numBits >= 32
     return;
 end

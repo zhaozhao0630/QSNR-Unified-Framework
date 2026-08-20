@@ -1,6 +1,6 @@
 function [XTrain, YTrain, XTest, YTest] = loadCIFAR10(dataDir)
-% 加载 CIFAR-10 (若不存在则从 MathWorks 镜像下载)
-% 输出: XTrain [32 32 3 50000] single in [0,1], YTrain 50000x1 (标签 1..10)
+% Load CIFAR-10 (download from MathWorks mirror if missing)
+% Output: XTrain [32 32 3 50000] single in [0,1], YTrain 50000x1 (labels 1..10)
 url = 'https://www.mathworks.com/supportfiles/nnet/data/cifar-10-batches-mat.zip';
 zipPath = fullfile(dataDir, 'cifar-10-batches-mat.zip');
 matDir = fullfile(dataDir, 'cifar-10-batches-mat');
@@ -10,10 +10,10 @@ if ~exist(matDir, 'dir')
         mkdir(dataDir);
     end
     if ~exist(zipPath, 'file')
-        fprintf('下载 CIFAR-10 (MathWorks 镜像)...\n');
+        fprintf('Downloading CIFAR-10 (MathWorks mirror)...\n');
         websave(zipPath, url);
     end
-    fprintf('解压中...\n');
+    fprintf('Extracting...\n');
     unzip(zipPath, dataDir);
 end
 

@@ -1,12 +1,12 @@
 function xq = uniform_quantizer(x, B, Vmax)
-% 均匀中平(mid-rise)量化器, 满量程 [-Vmax, Vmax], B 位
-% 输入 x 可为实数或复数(对实部/虚部分别量化)
+% Uniform mid-rise quantizer, full-scale [-Vmax, Vmax], B bits
+% x may be real or complex (real/imag parts quantized independently)
 if B <= 0 || isinf(B)
     xq = x;
     return;
 end
-L = 2^B;                    % 量化级数
-delta = 2 * Vmax / L;       % 步长
+L = 2^B;                    % number of levels
+delta = 2 * Vmax / L;       % step size
 q = @(v) quantize_real(v, Vmax, delta, L);
 if isreal(x)
     xq = q(x);
@@ -17,6 +17,6 @@ end
 
 function vq = quantize_real(v, Vmax, delta, L)
 idx = floor((v + Vmax) / delta);       % 0 .. L-1
-idx = max(0, min(L - 1, idx));         % 过载限幅
-vq = -Vmax + (idx + 0.5) * delta;      % 重建电平
+idx = max(0, min(L - 1, idx));         % clip to valid range (overload)
+vq = -Vmax + (idx + 0.5) * delta;      % reconstruction level
 end

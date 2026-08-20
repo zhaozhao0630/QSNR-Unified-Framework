@@ -1,13 +1,13 @@
-%% 量化神经网络 QAT 实验 —— 量化噪声的正则化效果
-% 在反向传播中插入自定义量化层 (fakeQuantLayer), 对比不同量化位数的:
-%   1) 训练/测试准确率轨迹与泛化间隙
-%   2) 梯度更新方差 (优化稳定性)
-%   3) 损失景观 (PCA/t-SNE 降维 + contourf)
-% 并通过 Q-SNR 将量化噪声水平与泛化能力相关联
+%% QAT experiment: the regularization effect of quantization noise
+% A custom quant layer (fakeQuantLayer) is inserted into backprop; across bit widths we compare:
+%   1) train/test accuracy trajectories and the generalization gap
+%   2) gradient-update variance (optimization stability)
+%   3) loss landscape (PCA/t-SNE + contourf)
+% Q-SNR links the quantization-noise level to generalization.
 clear; clc; close all; rng(0);
 
-%% ---- 1. 参数 ----
-bitWidths = [32 8 6 5 4 3 2];   % 量化位数 (32=全精度基线)
+%% ---- 1. Parameters ----
+bitWidths = [32 8 6 5 4 3 2];   % bit widths (32 = full-precision baseline)
 numEpochs = 15;
 miniBatchSize = 128;
 learnRate = 0.05;
@@ -15,33 +15,33 @@ momentum = 0.9;
 numClasses = 10;
 dataDir = './cifar10_data';
 
-%% ---- 2. 数据 ----
+%% ---- 2. Data ----
 [XTrain, YTrain, XTest, YTest] = loadCIFAR10(dataDir);
 
-%% ---- 3. Q-SNR 测量 (每种位数的量化噪声水平) ----
+%% ---- 3. Q-SNR measurement (noise level per width) ----
 qsnr = zeros(size(bitWidths));
 for i = 1:numel(bitWidths)
     qsnr(i) = measureQSNR(bitWidths(i), 200000);
 end
 for i = 1:numel(bitWidths)
     if isinf(qsnr(i))
-        fprintf('B=%2d  Q-SNR = Inf dB (全精度)\n', bitWidths(i));
+        fprintf('B=%2d  Q-SNR = Inf dB (full precision)\n', bitWidths(i));
     else
         fprintf('B=%2d  Q-SNR = %.2f dB\n', bitWidths(i), qsnr(i));
     end
 end
 
-%% ---- 4. 训练 ----
+%% ---- 4. Training ----
 results = cell(1, numel(bitWidths));
 for b = 1:numel(bitWidths)
-    fprintf('\n===== 训练 %d-bit 模型 =====\n', bitWidths(b));
+    fprintf('\n===== Training %d-bit model =====\n', bitWidths(b));
     [net, hist] = trainQuantized(bitWidths(b), XTrain, YTrain, XTest, YTest, ...
         numEpochs, miniBatchSize, learnRate, momentum, numClasses);
     results{b}.net = net;
     results{b}.hist = hist;
 end
 
-%% ---- 5. 学习曲线 (train/test 准确率) ----
+%% ---- 5. Learning curves (train/test accuracy) ----
 colors = lines(numel(bitWidths));
 figure('Name', 'LearningCurves');
 tiledlayout(1, 2);
@@ -49,22 +49,22 @@ nexttile; hold on; grid on;
 for b = 1:numel(bitWidths)
     plot(results{b}.hist.trainAcc, 'Color', colors(b,:), 'LineWidth', 1.5);
 end
-xlabel('Epoch'); ylabel('训练准确率');
-title('训练准确率轨迹'); legend(compose('%d-bit', bitWidths), 'Location', 'southeast');
+xlabel('Epoch'); ylabel('Train accuracy');
+title('Train accuracy trajectory'); legend(compose('%d-bit', bitWidths), 'Location', 'southeast');
 nexttile; hold on; grid on;
 for b = 1:numel(bitWidths)
     plot(results{b}.hist.testAcc, 'Color', colors(b,:), 'LineWidth', 1.5);
 end
-xlabel('Epoch'); ylabel('测试准确率');
-title('测试准确率轨迹'); legend(compose('%d-bit', bitWidths), 'Location', 'southeast');
+xlabel('Epoch'); ylabel('Test accuracy');
+title('Test accuracy trajectory'); legend(compose('%d-bit', bitWidths), 'Location', 'southeast');
 saveas(gcf, 'fig_learning_curves.png');
 
-%% ---- 6. 泛化间隙 vs Q-SNR ----
+%% ---- 6. Generalization gap vs Q-SNR ----
 gap = zeros(size(bitWidths));
 for b = 1:numel(bitWidths)
     gap(b) = results{b}.hist.trainAcc(end) - results{b}.hist.testAcc(end);
 end
-plotQSNR = qsnr; plotQSNR(isinf(plotQSNR)) = 80;   % 全精度放到 80 dB 处绘图
+plotQSNR = qsnr; plotQSNR(isinf(plotQSNR)) = 80;   % plot full precision at 80 dB
 
 figure('Name', 'GapVsQSNR'); hold on; grid on;
 plot(plotQSNR, gap, 'o-', 'LineWidth', 1.5, 'MarkerFaceColor', 'b');
@@ -72,11 +72,11 @@ for b = 1:numel(bitWidths)
     text(plotQSNR(b), gap(b) + 0.002, sprintf('%d-bit', bitWidths(b)), ...
         'HorizontalAlignment', 'center');
 end
-xlabel('Q-SNR (dB)'); ylabel('泛化间隙 (训练准确率 - 测试准确率)');
-title('泛化间隙 vs Q-SNR (越低越好, 揭示正则化效应)');
+xlabel('Q-SNR (dB)'); ylabel('Generalization gap (train - test accuracy)');
+title('Generalization gap vs Q-SNR (lower = better, revealing regularization)');
 saveas(gcf, 'fig_gap_vs_qsnr.png');
 
-%% ---- 7. 梯度方差 vs Q-SNR ----
+%% ---- 7. Gradient variance vs Q-SNR ----
 gradVar = zeros(size(bitWidths));
 for b = 1:numel(bitWidths)
     gradVar(b) = var(results{b}.hist.gradNorm);
@@ -87,21 +87,21 @@ for b = 1:numel(bitWidths)
     text(plotQSNR(b), gradVar(b)*1.02, sprintf('%d-bit', bitWidths(b)), ...
         'HorizontalAlignment', 'center');
 end
-xlabel('Q-SNR (dB)'); ylabel('梯度范数方差');
-title('梯度更新方差 vs Q-SNR (优化稳定性)');
+xlabel('Q-SNR (dB)'); ylabel('Gradient norm variance');
+title('Gradient-update variance vs Q-SNR (optimization stability)');
 saveas(gcf, 'fig_gradvar_vs_qsnr.png');
 
-%% ---- 8. 准确率 vs Q-SNR ----
+%% ---- 8. Accuracy vs Q-SNR ----
 figure('Name', 'AccVsQSNR'); hold on; grid on;
 trainAcc = cellfun(@(r) r.hist.trainAcc(end), results);
 testAcc = cellfun(@(r) r.hist.testAcc(end), results);
-plot(plotQSNR, trainAcc, 's-', 'LineWidth', 1.5, 'DisplayName', '训练准确率');
-plot(plotQSNR, testAcc, 'o-', 'LineWidth', 1.5, 'DisplayName', '测试准确率');
-xlabel('Q-SNR (dB)'); ylabel('准确率');
-title('训练/测试准确率 vs Q-SNR'); legend('Location', 'southeast');
+plot(plotQSNR, trainAcc, 's-', 'LineWidth', 1.5, 'DisplayName', 'Train accuracy');
+plot(plotQSNR, testAcc, 'o-', 'LineWidth', 1.5, 'DisplayName', 'Test accuracy');
+xlabel('Q-SNR (dB)'); ylabel('Accuracy');
+title('Train/test accuracy vs Q-SNR'); legend('Location', 'southeast');
 saveas(gcf, 'fig_acc_vs_qsnr.png');
 
-%% ---- 9. 损失景观 (32-bit vs 4-bit, contourf) ----
+%% ---- 9. Loss landscape (32-bit vs 4-bit, contourf) ----
 idxHi = find(bitWidths == 32, 1);
 idxLo = find(bitWidths == 4, 1);
 [dlXL, TL] = sampleBatch(XTest, YTest, 1024, numClasses);
@@ -115,12 +115,12 @@ for k = 1:2
     L = lossLandscape(net, dlXL, TL, 21);
     nexttile;
     contourf(linspace(-1,1,21), linspace(-1,1,21), L, 30);
-    colorbar; xlabel('方向 1'); ylabel('方向 2');
-    title(sprintf('%d-bit 损失景观', bitWidths(bb)));
+    colorbar; xlabel('Direction 1'); ylabel('Direction 2');
+    title(sprintf('%d-bit loss landscape', bitWidths(bb)));
 end
 saveas(gcf, 'fig_loss_landscape.png');
 
-%% ---- 10. 平坦度 vs Q-SNR ----
+%% ---- 10. Sharpness vs Q-SNR ----
 flat = zeros(size(bitWidths));
 for b = 1:numel(bitWidths)
     net = results{b}.net;
@@ -132,11 +132,11 @@ plot(plotQSNR, flat, 'o-', 'LineWidth', 1.5, 'MarkerFaceColor', [0 0.5 0]);
 for b = 1:numel(bitWidths)
     text(plotQSNR(b), flat(b)*1.02, sprintf('%d-bit', bitWidths(b)), 'HorizontalAlignment', 'center');
 end
-xlabel('Q-SNR (dB)'); ylabel('扰动下损失增量 (锐度)');
-title('极小值锐度 vs Q-SNR (越低越平坦)');
+xlabel('Q-SNR (dB)'); ylabel('Loss increase under perturbation (sharpness)');
+title('Minimum sharpness vs Q-SNR (lower = flatter)');
 saveas(gcf, 'fig_flatness_vs_qsnr.png');
 
-%% ---- 11. t-SNE 损失表面 (32-bit vs 4-bit) ----
+%% ---- 11. t-SNE loss surface (32-bit vs 4-bit) ----
 figure('Name', 'TSNE');
 tiledlayout(1, 2);
 for k = 1:2
@@ -148,16 +148,16 @@ for k = 1:2
     nexttile;
     scatter(Y2(:,1), Y2(:,2), 14, losses, 'filled'); colorbar;
     xlabel('t-SNE 1'); ylabel('t-SNE 2');
-    title(sprintf('%d-bit t-SNE 损失表面', bitWidths(bb)));
+    title(sprintf('%d-bit t-SNE loss surface', bitWidths(bb)));
 end
 saveas(gcf, 'fig_tsne.png');
 
-fprintf('\n===== 实验完成 =====\n');
+fprintf('\n===== Experiment done =====\n');
 
-%% ==================== 本地函数 ====================
+%% ==================== Local functions ====================
 
 function layers = buildSmallCNN(numBits)
-% 小型 CNN (CIFAR-10): 4 个卷积层 + GAP + 全连接, 每个 ReLU 后插入量化层
+% small CNN (CIFAR-10): 4 conv layers + GAP + linear; quant layer after each ReLU
 layers = [
     imageInputLayer([32 32 3], 'Normalization', 'none', 'Name', 'input')
     convolution2dLayer(3, 16, 'Padding', 'same', 'Name', 'conv1')
@@ -183,7 +183,7 @@ end
 
 function [net, hist] = trainQuantized(numBits, XTrain, YTrain, XTest, YTest, ...
         numEpochs, miniBatchSize, learnRate, momentum, numClasses)
-% 自定义训练循环: 每次迭代前量化权重 (STE), 记录梯度范数
+% custom training loop: quantize weights before each step (STE), record gradient norm
 layers = buildSmallCNN(numBits);
 net = dlnetwork(layers);
 
@@ -204,15 +204,15 @@ for epoch = 1:numEpochs
         dlX = dlarray(single(XTrain(:,:,:,mbIdx)), 'SSCB');
         T = oneHot(YTrain(mbIdx), numClasses);
 
-        net = quantizeNetWeights(net, numBits);     % 权重量化 (STE)
+        net = quantizeNetWeights(net, numBits);     % weight quantization (STE)
 
         [loss, grad] = dlfeval(@modelLoss, net, dlX, T);
-        hist.gradNorm(end+1) = gradientNorm(grad);  % 记录梯度范数
+        hist.gradNorm(end+1) = gradientNorm(grad);  % record gradient norm
 
         [net, velocity] = sgdmupdate(net, grad, velocity, learnRate, momentum);
     end
     [hist.trainLoss(epoch), hist.trainAcc(epoch)] = evaluateModel(net, XTrain, YTrain, ...
-        numClasses, miniBatchSize, numBits, 5000);   % 训练集取子集评估
+        numClasses, miniBatchSize, numBits, 5000);   % evaluate on a training subset
     [hist.testLoss(epoch), hist.testAcc(epoch)] = evaluateModel(net, XTest, YTest, ...
         numClasses, miniBatchSize, numBits, Inf);
     fprintf('  B=%2d epoch %2d/%d  trainAcc=%.4f  testAcc=%.4f\n', ...
@@ -227,7 +227,7 @@ grad = dlgradient(loss, net.Learnables);
 end
 
 function [loss, acc] = evaluateModel(net, X, Y, numClasses, miniBatchSize, numBits, maxObs)
-net = quantizeNetWeights(net, numBits);   % 用量化后的模型评估
+net = quantizeNetWeights(net, numBits);   % evaluate with the quantized model
 numObs = size(X, 4);
 if isfinite(maxObs)
     numObs = min(numObs, maxObs);
@@ -248,7 +248,7 @@ acc = correct / total;
 end
 
 function net = quantizeNetWeights(net, numBits)
-% 量化所有卷积/全连接层的权重 (偏置与 BN 参数保持全精度)
+% quantize conv/linear weights (bias and BN stay full precision)
 if numBits >= 32
     return;
 end
@@ -288,7 +288,7 @@ nrm = sqrt(nrm);
 end
 
 function qsnr = measureQSNR(numBits, n)
-% Q-SNR = 10*lg( sum q^2 / sum (q_hat - q)^2 ), 高斯信号 (4-sigma 加载)
+% Q-SNR = 10*log10( sum q^2 / sum (q_hat - q)^2 ), Gaussian signal (4-sigma loading)
 if numBits >= 32
     qsnr = Inf;
     return;
@@ -300,7 +300,7 @@ qsnr = 10 * log10(sum(q.^2) / sum((qh - q).^2));
 end
 
 function L = lossLandscape(net, dlX, T, gridSize)
-% 沿两个随机方向 (逐层归一化) 计算损失, 用于 contourf
+% loss along two random (layer-normalized) directions, for contourf
 base = net.Learnables;
 d1 = randomDirection(base);
 d2 = randomDirection(base);
@@ -317,7 +317,7 @@ net.Learnables = base;
 end
 
 function f = sharpness(net, dlX, T, sigma, nsamp)
-% 锐度: 随机方向扰动后损失增量的均值 (越小越平坦)
+% sharpness: mean loss increase under random perturbations (smaller = flatter)
 base = net.Learnables;
 baseLoss = extractdata(crossentropy(forward(net, dlX), T));
 inc = zeros(1, nsamp);
@@ -331,7 +331,7 @@ f = mean(inc);
 end
 
 function [Y2, losses] = tsneLossSurface(net, dlX, T, nsamp)
-% 采样权重扰动点, PCA 降维后 t-SNE 到 2D, 按损失着色
+% sample weight perturbations, PCA then t-SNE to 2D, colored by loss
 base = net.Learnables;
 W = []; losses = zeros(1, nsamp);
 for k = 1:nsamp
@@ -352,7 +352,7 @@ Y2 = tsne(score, 'NumDimensions', 2, 'Verbose', 0);
 end
 
 function d = randomDirection(learnables)
-% 每个参数方向: 高斯随机, 归一化到与原参数相同 Frobenius 范数
+% per-parameter direction: Gaussian random, normalized to the same Frobenius norm
 d = learnables;
 for i = 1:height(d)
     w = learnables.Value{i};

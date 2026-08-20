@@ -27,19 +27,19 @@ DEVICE = 'cpu'
 os.makedirs('figures', exist_ok=True)
 os.makedirs('results', exist_ok=True)
 
-# ============ 配置 ============
+# ============ Configuration ============
 NUM_EPOCHS = 15
 BATCH = 128
 LR = 0.05
 MOMENTUM = 0.9
 WD = 5e-4
-# inf = 无噪声基线；数值越低噪声越强
+# inf = no-noise baseline; lower value = stronger noise
 SNR_DB = [np.inf, 30, 25, 20, 15, 10, 5, 0]
 NUM_CLASSES = 10
 IN_CH = 1
 
 
-# ============ 训练 ============
+# ============ Training ============
 def train_model(snr_db, train_loader, test_loader):
     model = NoisyCNN(snr_db).to(DEVICE)
     opt = torch.optim.SGD(model.parameters(), lr=LR, momentum=MOMENTUM, weight_decay=WD)
@@ -72,14 +72,14 @@ def train_model(snr_db, train_loader, test_loader):
     return model, hist
 
 
-# ============ 主流程 ============
+# ============ Main ============
 train_loader, test_loader = load_data(batch_size=BATCH)
 fx, fy = make_fixed_batch(test_loader, 1024)
 
 results = {}
 for snr in SNR_DB:
     tag = 'no-noise' if np.isinf(snr) else f'{snr}dB'
-    print(f'\n===== 训练 {tag} 模型 =====')
+    print(f'\n===== Training {tag} =====')
     t0 = time.time()
     model, hist = train_model(snr, train_loader, test_loader)
     hist['time'] = time.time() - t0
@@ -96,7 +96,7 @@ grad_var = [np.var(results[snr]['hist']['grad_norm']) for snr in SNR_DB]
 train_acc = [results[snr]['hist']['train_acc'][-1] for snr in SNR_DB]
 test_acc = [results[snr]['hist']['test_acc'][-1] for snr in SNR_DB]
 
-# ---- 图 1: 学习曲线 ----
+# ---- Fig. 1: learning curves ----
 colors = plt.cm.viridis(np.linspace(0, 1, len(SNR_DB)))
 fig, ax = plt.subplots(1, 2, figsize=(11, 4.2))
 for i, snr in enumerate(SNR_DB):
@@ -109,7 +109,7 @@ ax[1].set_xlabel('Epoch'); ax[1].set_ylabel('Test acc'); ax[1].set_title('Test a
 fig.suptitle('Learning curves (weight noise on FashionMNIST)')
 fig.tight_layout(); fig.savefig(os.path.join('figures', 'noise_learning_curves.png'), dpi=110)
 
-# ---- 图 2: 泛化间隙 vs SNR ----
+# ---- Fig. 2: generalization gap vs SNR ----
 fig, ax = plt.subplots(figsize=(6, 4.3))
 ax.plot(xs, gaps, 'o-', lw=1.5, color='tab:blue')
 for i, snr in enumerate(SNR_DB):
@@ -120,7 +120,7 @@ ax.set_title('Generalization gap vs weight SNR (lower = stronger noise)')
 ax.grid(True)
 fig.tight_layout(); fig.savefig(os.path.join('figures', 'noise_gap_vs_snr.png'), dpi=110)
 
-# ---- 图 3: 梯度方差 vs SNR ----
+# ---- Fig. 3: gradient variance vs SNR ----
 fig, ax = plt.subplots(figsize=(6, 4.3))
 ax.plot(xs, grad_var, 'o-', lw=1.5, color='tab:red')
 for i, snr in enumerate(SNR_DB):
@@ -131,7 +131,7 @@ ax.set_title('Gradient variance vs weight SNR (optimization stability)')
 ax.set_yscale('log'); ax.grid(True)
 fig.tight_layout(); fig.savefig(os.path.join('figures', 'noise_gradvar_vs_snr.png'), dpi=110)
 
-# ---- 图 4: 准确率 vs SNR ----
+# ---- Fig. 4: accuracy vs SNR ----
 fig, ax = plt.subplots(figsize=(6, 4.3))
 ax.plot(xs, train_acc, 's-', lw=1.5, label='Train acc')
 ax.plot(xs, test_acc, 'o-', lw=1.5, label='Test acc')
@@ -142,7 +142,7 @@ ax.set_xlabel('Weight SNR (dB)'); ax.set_ylabel('Accuracy')
 ax.set_title('Train/Test accuracy vs weight SNR'); ax.grid(True); ax.legend()
 fig.tight_layout(); fig.savefig(os.path.join('figures', 'noise_acc_vs_snr.png'), dpi=110)
 
-# ---- 图 5: 损失景观 (基线 vs 最强噪声) ----
+# ---- Fig. 5: loss landscape (baseline vs strongest noise) ----
 fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
 for ax, snr in zip(axes, [np.inf, 0]):
     m = results[snr]['model']
@@ -155,10 +155,10 @@ for ax, snr in zip(axes, [np.inf, 0]):
 fig.suptitle('2D loss landscape (random directions)')
 fig.tight_layout(); fig.savefig(os.path.join('figures', 'noise_landscape.png'), dpi=110)
 
-# ---- 图 6: 平坦度 vs SNR ----
+# ---- Fig. 6: sharpness vs SNR ----
 flat = {snr: sharpness(results[snr]['model'], fx, fy) for snr in SNR_DB}
 flat_vals = [flat[snr] for snr in SNR_DB]
-print('\n锐度 (扰动损失增量):', {('no-noise' if np.isinf(snr) else f'{snr}dB'): round(flat[snr], 4) for snr in SNR_DB})
+print('\nSharpness (loss increase under perturbation):', {('no-noise' if np.isinf(snr) else f'{snr}dB'): round(flat[snr], 4) for snr in SNR_DB})
 fig, ax = plt.subplots(figsize=(6, 4.3))
 ax.plot(xs, flat_vals, 'o-', lw=1.5, color='tab:green')
 for i, snr in enumerate(SNR_DB):
@@ -169,7 +169,7 @@ ax.set_title('Sharpness vs weight SNR (lower = flatter minimum)')
 ax.grid(True)
 fig.tight_layout(); fig.savefig(os.path.join('figures', 'noise_flatness_vs_snr.png'), dpi=110)
 
-# ---- 图 7: t-SNE (基线 vs 最强噪声) ----
+# ---- Fig. 7: t-SNE (baseline vs strongest noise) ----
 fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
 for ax, snr in zip(axes, [np.inf, 0]):
     m = results[snr]['model']
@@ -184,14 +184,14 @@ for ax, snr in zip(axes, [np.inf, 0]):
 fig.suptitle('t-SNE projection of loss surface')
 fig.tight_layout(); fig.savefig(os.path.join('figures', 'noise_tsne.png'), dpi=110)
 
-# ============ 汇总 ============
-print('\n===== 结果汇总 =====')
+# ============ Summary ============
+print('\n===== Results summary =====')
 for snr in SNR_DB:
     h = results[snr]['hist']
     lbl = 'no-noise' if np.isinf(snr) else f'{snr}dB'
     print(f'{lbl:>8}: train={h["train_acc"][-1]:.4f} test={h["test_acc"][-1]:.4f} '
           f'gap={gaps[SNR_DB.index(snr)]:.4f} gradVar={grad_var[SNR_DB.index(snr)]:.3e} time={h["time"]:.0f}s')
-print('图已保存到 figures/: noise_learning_curves/gap_vs_snr/gradvar_vs_snr/acc_vs_snr/landscape/flatness_vs_snr/tsne.png')
+print('Figures saved to figures/: noise_learning_curves/gap_vs_snr/gradvar_vs_snr/acc_vs_snr/landscape/flatness_vs_snr/tsne.png')
 
 snr_labels = ['no-noise' if np.isinf(s) else f'{s}dB' for s in SNR_DB]
 summary = {
@@ -205,4 +205,4 @@ summary = {
 }
 with open(os.path.join('results', f'noise_seed{args.seed}.json'), 'w') as f:
     json.dump(summary, f, indent=2)
-print(f'结果已保存到 results/noise_seed{args.seed}.json')
+print(f'Results saved to results/noise_seed{args.seed}.json')

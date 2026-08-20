@@ -27,7 +27,7 @@ DEVICE = 'cpu'
 os.makedirs('figures', exist_ok=True)
 os.makedirs('results', exist_ok=True)
 
-# ============ 配置 ============
+# ============ Configuration ============
 NUM_EPOCHS = 15
 BATCH = 128
 LR = 0.05
@@ -47,7 +47,7 @@ def measure_qsnr(num_bits, n=200000):
     return float(10 * torch.log10((q**2).sum() / ((qhat - q)**2).sum()))
 
 
-# ============ 训练 ============
+# ============ Training ============
 def train_model(num_bits, train_loader, test_loader):
     model = QuantCNN(num_bits).to(DEVICE)
     opt = torch.optim.SGD(model.parameters(), lr=LR, momentum=MOMENTUM, weight_decay=WD)
@@ -80,7 +80,7 @@ def train_model(num_bits, train_loader, test_loader):
     return model, hist
 
 
-# ============ 主流程 ============
+# ============ Main ============
 train_loader, test_loader = load_data(batch_size=BATCH)
 fx, fy = make_fixed_batch(test_loader, 1024)
 
@@ -89,7 +89,7 @@ print('Q-SNR (dB):', {nb: (round(qsnr[nb], 2) if np.isfinite(qsnr[nb]) else 'Inf
 
 results = {}
 for nb in BIT_WIDTHS:
-    print(f'\n===== 训练 {nb}-bit 模型 =====')
+    print(f'\n===== Training {nb}-bit model =====')
     t0 = time.time()
     model, hist = train_model(nb, train_loader, test_loader)
     hist['time'] = time.time() - t0
@@ -106,7 +106,7 @@ grad_var = [np.var(results[nb]['hist']['grad_norm']) for nb in BIT_WIDTHS]
 train_acc = [results[nb]['hist']['train_acc'][-1] for nb in BIT_WIDTHS]
 test_acc = [results[nb]['hist']['test_acc'][-1] for nb in BIT_WIDTHS]
 
-# ---- 图 1: 学习曲线 ----
+# ---- Fig. 1: learning curves ----
 colors = plt.cm.viridis(np.linspace(0, 1, len(BIT_WIDTHS)))
 fig, ax = plt.subplots(1, 2, figsize=(11, 4.2))
 for i, nb in enumerate(BIT_WIDTHS):
@@ -118,7 +118,7 @@ ax[1].set_xlabel('Epoch'); ax[1].set_ylabel('Test acc'); ax[1].set_title('Test a
 fig.suptitle('Learning curves (QAT on FashionMNIST)')
 fig.tight_layout(); fig.savefig(os.path.join('figures', 'qat_learning_curves.png'), dpi=110)
 
-# ---- 图 2: 泛化间隙 vs Q-SNR ----
+# ---- Fig. 2: generalization gap vs Q-SNR ----
 fig, ax = plt.subplots(figsize=(6, 4.3))
 ax.plot(xs, gaps, 'o-', lw=1.5, color='tab:blue')
 for i, nb in enumerate(BIT_WIDTHS):
@@ -128,7 +128,7 @@ ax.set_title('Generalization gap vs Q-SNR (lower = better regularization)')
 ax.grid(True)
 fig.tight_layout(); fig.savefig(os.path.join('figures', 'qat_gap_vs_qsnr.png'), dpi=110)
 
-# ---- 图 3: 梯度方差 vs Q-SNR ----
+# ---- Fig. 3: gradient variance vs Q-SNR ----
 fig, ax = plt.subplots(figsize=(6, 4.3))
 ax.plot(xs, grad_var, 'o-', lw=1.5, color='tab:red')
 for i, nb in enumerate(BIT_WIDTHS):
@@ -138,7 +138,7 @@ ax.set_title('Gradient variance vs Q-SNR (optimization stability)')
 ax.set_yscale('log'); ax.grid(True)
 fig.tight_layout(); fig.savefig(os.path.join('figures', 'qat_gradvar_vs_qsnr.png'), dpi=110)
 
-# ---- 图 4: 准确率 vs Q-SNR ----
+# ---- Fig. 4: accuracy vs Q-SNR ----
 fig, ax = plt.subplots(figsize=(6, 4.3))
 ax.plot(xs, train_acc, 's-', lw=1.5, label='Train acc')
 ax.plot(xs, test_acc, 'o-', lw=1.5, label='Test acc')
@@ -148,7 +148,7 @@ ax.set_xlabel('Q-SNR (dB)'); ax.set_ylabel('Accuracy')
 ax.set_title('Train/Test accuracy vs Q-SNR'); ax.grid(True); ax.legend()
 fig.tight_layout(); fig.savefig(os.path.join('figures', 'qat_acc_vs_qsnr.png'), dpi=110)
 
-# ---- 图 5: 损失景观 (32 vs 4) ----
+# ---- Fig. 5: loss landscape (32 vs 4) ----
 fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
 for ax, nb in zip(axes, [32, 4]):
     m = results[nb]['model']
@@ -160,10 +160,10 @@ for ax, nb in zip(axes, [32, 4]):
 fig.suptitle('2D loss landscape (random directions)')
 fig.tight_layout(); fig.savefig(os.path.join('figures', 'qat_landscape.png'), dpi=110)
 
-# ---- 图 6: 平坦度 vs Q-SNR ----
+# ---- Fig. 6: sharpness vs Q-SNR ----
 flat = {nb: sharpness(results[nb]['model'], fx, fy) for nb in BIT_WIDTHS}
 flat_vals = [flat[nb] for nb in BIT_WIDTHS]
-print('\n锐度 (扰动损失增量):', {nb: round(flat[nb], 4) for nb in BIT_WIDTHS})
+print('\nSharpness (loss increase under perturbation):', {nb: round(flat[nb], 4) for nb in BIT_WIDTHS})
 fig, ax = plt.subplots(figsize=(6, 4.3))
 ax.plot(xs, flat_vals, 'o-', lw=1.5, color='tab:green')
 for i, nb in enumerate(BIT_WIDTHS):
@@ -173,7 +173,7 @@ ax.set_title('Sharpness vs Q-SNR (lower = flatter minimum)')
 ax.grid(True)
 fig.tight_layout(); fig.savefig(os.path.join('figures', 'qat_flatness_vs_qsnr.png'), dpi=110)
 
-# ---- 图 7: t-SNE (32 vs 4) ----
+# ---- Fig. 7: t-SNE (32 vs 4) ----
 fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
 for ax, nb in zip(axes, [32, 4]):
     m = results[nb]['model']
@@ -187,14 +187,14 @@ for ax, nb in zip(axes, [32, 4]):
 fig.suptitle('t-SNE projection of loss surface')
 fig.tight_layout(); fig.savefig(os.path.join('figures', 'qat_tsne.png'), dpi=110)
 
-# ============ 汇总 ============
-print('\n===== 结果汇总 =====')
+# ============ Summary ============
+print('\n===== Results summary =====')
 for nb in BIT_WIDTHS:
     h = results[nb]['hist']
     qs = round(qsnr[nb], 2) if np.isfinite(qsnr[nb]) else 'Inf'
     print(f'{nb:2d}-bit (Q-SNR={qs} dB): train={h["train_acc"][-1]:.4f} test={h["test_acc"][-1]:.4f} '
           f'gap={gaps[BIT_WIDTHS.index(nb)]:.4f} gradVar={grad_var[BIT_WIDTHS.index(nb)]:.3e} time={h["time"]:.0f}s')
-print('图已保存到 figures/: qat_learning_curves/gap_vs_qsnr/gradvar_vs_qsnr/acc_vs_qsnr/landscape/flatness_vs_qsnr/tsne.png')
+print('Figures saved to figures/: qat_learning_curves/gap_vs_qsnr/gradvar_vs_qsnr/acc_vs_qsnr/landscape/flatness_vs_qsnr/tsne.png')
 
 summary = {
     'seed': args.seed,
@@ -208,4 +208,4 @@ summary = {
 }
 with open(os.path.join('results', f'qat_seed{args.seed}.json'), 'w') as f:
     json.dump(summary, f, indent=2)
-print(f'结果已保存到 results/qat_seed{args.seed}.json')
+print(f'Results saved to results/qat_seed{args.seed}.json')

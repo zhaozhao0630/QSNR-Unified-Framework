@@ -142,8 +142,8 @@ print("\n=== Q-SNR vs B (Gaussian test, monotonic) ===")
 for B, q, p in zip(B_vec, QSNR_vec, Ptot_vec):
     print(f"  B={B:2d}: Q-SNR={q:6.2f} dB, P_tot={p*1e3:7.3f} mW, EE={q/(p*1e3):6.3f} dB/mW")
 
-print(f"\n帕累托最优位宽: {B_vec[is_pareto].tolist()}")
-print(f"能效最优: B={B_opt}, Q-SNR={QSNR_vec[idx_opt]:.1f} dB, P_tot={Ptot_vec[idx_opt]*1e3:.2f} mW, EE={EE[idx_opt]:.3f} dB/mW")
+print(f"\nPareto-optimal widths: {B_vec[is_pareto].tolist()}")
+print(f"Energy-optimal: B={B_opt}, Q-SNR={QSNR_vec[idx_opt]:.1f} dB, P_tot={Ptot_vec[idx_opt]*1e3:.2f} mW, EE={EE[idx_opt]:.3f} dB/mW")
 
 # ---- 8. plots ----
 markers = ['o', 's', '^']

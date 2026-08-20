@@ -1,4 +1,4 @@
-"""聚合 3 个 seed 的结果，计算 mean ± std，输出表格与误差棒图。"""
+"""Aggregate results over 3 seeds, compute mean +/- std, print tables and error-bar figures."""
 import os
 import json
 import glob

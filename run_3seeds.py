@@ -1,4 +1,4 @@
-"""串行跑 main_qat.py 与 main_noise_injection.py 各 3 个 seed。"""
+"""Run main_qat.py and main_noise_injection.py for 3 seeds each, serially."""
 import subprocess
 import sys
 import time

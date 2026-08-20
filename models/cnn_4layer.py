@@ -1,10 +1,10 @@
-"""四层卷积网络（SmallCNN）及量化/噪声注入原语。
+"""Four-layer conv net (SmallCNN) and quantization/noise-injection primitives.
 
-论文使用的网络结构：4 个卷积块 (Conv -> BN -> ReLU) + 全局平均池化 + 全连接。
-这里提供两个变体：
+Architecture: 4 conv blocks (Conv -> BN -> ReLU) + global-average pooling + linear.
+Two variants are provided:
 
-- QuantCNN : 量化感知训练 (QAT)，权重 + 激活均做对称均匀量化（STE 直通估计器）。
-- NoisyCNN : 权重噪声注入，对权重叠加按 SNR 缩放的高斯噪声。
+- QuantCNN : quantization-aware training (QAT); weights and activations are symmetrically quantized (STE).
+- NoisyCNN : weight-noise injection; Gaussian noise scaled by SNR is added to the weights.
 """
 import numpy as np
 import torch
@@ -12,9 +12,9 @@ import torch.nn as nn
 import torch.nn.functional as F
 
 
-# ==================== 量化原语（QAT） ====================
+# ==================== Quantization primitives (QAT) ====================
 def fake_quant(x, num_bits):
-    """STE 假量化：前向做量化，反向梯度直通。"""
+    """Fake quantization with the straight-through estimator (STE)."""
     if num_bits >= 32:
         return x
     qmax = 2 ** (num_bits - 1) - 1
@@ -26,7 +26,7 @@ def fake_quant(x, num_bits):
 
 
 def real_quant(x, num_bits):
-    """真实量化（无梯度），用于测量 Q-SNR。"""
+    """Real quantization (no gradient), used to measure Q-SNR."""
     if num_bits >= 32:
         return x
     qmax = 2 ** (num_bits - 1) - 1
@@ -66,7 +66,7 @@ class FakeQuantAct(nn.Module):
 
 
 class QuantCNN(nn.Module):
-    """QAT 版 SmallCNN：每个 ReLU 后插入激活量化层，卷积/全连接权重量化。"""
+    """QAT SmallCNN: activation quantization after each ReLU, quantized conv/linear weights."""
 
     def __init__(self, num_bits, in_ch=1, num_classes=10):
         super().__init__()
@@ -86,11 +86,11 @@ class QuantCNN(nn.Module):
         return self.fc(x)
 
 
-# ==================== 权重噪声注入原语 ====================
+# ==================== Weight-noise injection primitives ====================
 def weight_noise_std(w, snr_db):
-    """给定权重张量与目标 SNR(dB)，返回应注入的高斯噪声标准差。
+    """Given a weight tensor and a target SNR (dB), return the Gaussian noise std to inject.
 
-    SNR = 10*log10(P_signal / P_noise)，P_signal = mean(w^2)，P_noise = std^2。
+    SNR = 10*log10(P_signal / P_noise), with P_signal = mean(w^2) and P_noise = std^2.
     """
     if not np.isfinite(snr_db):
         return 0.0
@@ -128,7 +128,7 @@ class NoisyLinear(nn.Linear):
 
 
 class NoisyCNN(nn.Module):
-    """噪声注入版 SmallCNN：对卷积/全连接权重叠加按 SNR 缩放的高斯噪声。"""
+    """Noise-injection SmallCNN: Gaussian noise scaled by SNR added to conv/linear weights."""
 
     def __init__(self, snr_db, in_ch=1, num_classes=10):
         super().__init__()

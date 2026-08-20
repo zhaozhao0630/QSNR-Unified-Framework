@@ -1,7 +1,7 @@
-"""预下载 FashionMNIST 到本地 data/ 目录（可单独运行）。
+"""Pre-download FashionMNIST into the local data/ directory (runs standalone).
 
-main_qat.py 与 main_noise_injection.py 首次运行时会自动下载，
-本脚本仅用于提前一次性把数据拉到本地。
+main_qat.py and main_noise_injection.py auto-download on first run;
+this script just pulls the data once ahead of time.
 """
 import os
 import torchvision
@@ -11,4 +11,4 @@ os.makedirs('data', exist_ok=True)
 tr = T.Compose([T.ToTensor()])
 torchvision.datasets.FashionMNIST('data', train=True, download=True, transform=tr)
 torchvision.datasets.FashionMNIST('data', train=False, download=True, transform=tr)
-print('FashionMNIST 已下载到 ./data')
+print('FashionMNIST downloaded to ./data')
